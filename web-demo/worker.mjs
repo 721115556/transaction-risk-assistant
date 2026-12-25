@@ -1,6 +1,6 @@
 const NIGHT = "凌晨交易";
 const LARGE = "大额交易";
-const limit = 20;
+const limit = 500;
 const maxBytes = 4 * 1024 * 1024;
 
 function evaluate(time, amount) {

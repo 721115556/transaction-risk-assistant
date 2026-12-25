@@ -6,7 +6,7 @@
 
 ## 公开网页
 
-[打开交易风险解释助手](https://transaction-risk-assistant-721115556.xf362937-1333.chatgpt.site)。可直接导入 CSV、查看 T0007 的历史回复，也可在线生成新解释。全站共用 20 次模型请求额度。自己运行项目仍可使用自己的 DeepSeek 密钥。公开版由 Sites Worker 提供服务，部署代码在 `web-demo/`。
+[打开交易风险解释助手](https://transaction-risk-assistant-721115556.xf362937-1333.chatgpt.site)。可直接导入 CSV、查看 T0007 的历史回复，也可在线生成新解释。全站共用 500 次模型请求额度。自己运行项目仍可使用自己的 DeepSeek 密钥。公开版由 Sites Worker 提供服务，部署代码在 `web-demo/`。
 
 ## 安装与运行
 
