@@ -4,6 +4,10 @@
 
 ![交易看板，示例中 100 笔交易有 12 笔待复核](report/01-overview.png)
 
+## 公开网页
+
+[打开交易风险解释助手](https://transaction-risk-assistant-721115556.xf362937-1333.chatgpt.site)。可直接导入 CSV、查看 T007 的历史回复，也可在线生成新解释。全站共用 20 次模型请求额度。自己运行项目仍可使用自己的 DeepSeek 密钥。公开版由 Sites Worker 提供服务，部署代码在 `web-demo/`。
+
 ## 安装与运行
 
 安装 Python 3.9 或更新版本，然后下载并解压本仓库，或执行：

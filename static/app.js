@@ -24,7 +24,7 @@ async function request(url, options) {
   try {
     response = await fetch(url, options);
   } catch {
-    throw new Error("连接本机程序失败，请检查启动窗口后重试。");
+    throw new Error(window.onlineDemo ? "连接线上服务失败，请稍后重试。" : "连接本机程序失败，请检查启动窗口后重试。");
   }
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "请求失败，请重试。");
@@ -47,15 +47,19 @@ function renderDetails() {
     ...row.rules.map((rule) => element("span", rule, "tag")),
   );
   const state = explanations.get(row.id) || {};
+  const online = window.onlineDemo;
   $("model").textContent = state.model || "";
   $("explanation").textContent =
     state.text ||
     state.error ||
     (state.pending
       ? "正在向 DeepSeek 请求解释…"
-      : "生成时，仅将本笔交易的时间、金额和命中规则发送给 DeepSeek。");
-  $("generate").hidden = !!state.text;
+      : online?.description || "生成时，仅将本笔交易的时间、金额和命中规则发送给 DeepSeek。");
+  $("generate").hidden = !!state.text && !online;
+  const replay = $("replay");
+  if (replay) replay.hidden = !online?.matchesSample(row, dataset);
   $("generate").disabled = !!state.pending;
+  if (replay) replay.disabled = !!state.pending;
   $("generate").textContent = state.pending
     ? "正在生成…"
     : state.error
@@ -115,7 +119,7 @@ function turnPage(offset) {
   renderDetails();
 }
 function display(data, source, isSample) {
-  dataset = data;
+  dataset = { ...data, isSample };
   selected = data.rows[0];
   currentPage = 0;
   explanations = new Map();
@@ -206,5 +210,10 @@ $("confirm").onclick = async () => {
   } finally {
     if (session === importSession) $("confirm").disabled = false;
   }
+};
+if ($("replay")) $("replay").onclick = () => {
+  if (!selected || !window.onlineDemo.matchesSample(selected, dataset)) return;
+  explanations.set(selected.id, window.onlineDemo.record);
+  renderDetails();
 };
 showSample();
