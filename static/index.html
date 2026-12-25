@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>交易风险解释助手</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="shell top">
+        <div class="brand">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <h1>交易风险解释助手</h1>
+        </div>
+        <div class="tools">
+          <span id="source" title="当前数据来源">模拟示例数据</span
+          ><button id="reset" hidden>恢复示例</button
+          ><button id="import" class="import">
+            <b aria-hidden="true">↑</b> 导入交易表
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <div class="section-heading">
+        <h2>交易概览</h2>
+        <span class="note">按时间与金额筛查</span>
+      </div>
+      <div class="metrics" aria-label="交易统计">
+        <article>
+          <span>交易总数</span>
+          <div><strong id="total">—</strong><small>笔</small></div>
+        </article>
+        <article class="review">
+          <span>待复核交易</span>
+          <div><strong id="flagged">—</strong><small>笔</small></div>
+        </article>
+        <article>
+          <span>待复核占比</span>
+          <div><strong id="rate">—</strong><small>%</small></div>
+        </article>
+      </div>
+      <p id="alert" class="warning" role="alert" hidden></p>
+      <div class="grid">
+        <section class="panel queue">
+          <div class="panel-head">
+            <h2>待复核交易</h2>
+            <span id="size"></span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>编号</th>
+                  <th>时间</th>
+                  <th class="number">金额（元）</th>
+                  <th class="action">操作</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span id="range"></span>
+            <div>
+              <button id="prev" aria-label="上一页">‹</button
+              ><span id="page"></span
+              ><button id="next" aria-label="下一页">›</button>
+            </div>
+          </div>
+        </section>
+        <section class="panel details">
+          <div class="panel-head">
+            <h2>交易详情</h2>
+            <span id="detail-id" class="id"></span>
+          </div>
+          <div id="empty" class="empty" hidden>没有待复核的交易。</div>
+          <div id="detail-body">
+            <div class="facts">
+              <div><span>交易时间</span><strong id="detail-time"></strong></div>
+              <div>
+                <span>交易金额（元）</span><strong id="detail-amount"></strong>
+              </div>
+            </div>
+            <div class="hits">
+              <span>命中规则</span>
+              <div id="badges"></div>
+            </div>
+            <div class="explain">
+              <div class="explain-title">
+                <h3>AI 风险解释</h3>
+                <span id="model"></span>
+              </div>
+              <p id="explanation" aria-live="polite"></p>
+              <button id="generate">
+                生成 AI 解释 <b aria-hidden="true">↗</b>
+              </button>
+            </div>
+          </div>
+        </section>
+        <section class="panel rules-chart">
+          <div class="panel-head">
+            <h2>规则命中笔数</h2>
+            <span>单位：笔</span>
+          </div>
+          <div id="bars"></div>
+          <p class="note">同一笔交易可命中两条规则，待复核总数按编号去重。</p>
+        </section>
+        <section class="panel rules">
+          <div class="panel-head"><h2>筛查规则</h2></div>
+          <dl>
+            <div>
+              <dt><i class="dot night"></i>凌晨交易</dt>
+              <dd>00:00 至 05:00 前</dd>
+            </div>
+            <div>
+              <dt><i class="dot large"></i>大额交易</dt>
+              <dd>单笔金额超过 10,000 元</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <form method="dialog" class="modal-head">
+        <h2 id="dialog-title">导入交易表</h2>
+        <button id="close" aria-label="关闭">×</button>
+      </form>
+      <p>选择 CSV 文件，程序将重新计算待复核交易和规则命中笔数。</p>
+      <label for="file">交易 CSV</label
+      ><input type="file" id="file" accept=".csv,text/csv" />
+      <p class="hint">
+        必需列：txn_id（编号）、txn_hour（时间）、amount（元）。支持
+        UTF-8、GB18030，最多 4 MiB、20,000 笔。
+      </p>
+      <p id="import-error" class="warning" role="alert" hidden></p>
+      <div class="modal-actions">
+        <a href="/sample.csv" download="transactions.csv">下载示例 CSV</a
+        ><button id="confirm" class="primary">导入并筛查</button>
+      </div>
+    </dialog>
+  </body>
+</html>
