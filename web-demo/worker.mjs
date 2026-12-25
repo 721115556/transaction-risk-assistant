@@ -84,13 +84,13 @@ const json = (value, status = 200) => Response.json(value, {status, headers: {"C
 const failure = (error, status) => json({error}, status);
 
 async function model(evidence, env) {
-  if (!env.DEEPSEEK_API_KEY || !env.DB) return failure("线上解释服务暂未配置。可查看 T007 的历史回复。", 503);
+  if (!env.DEEPSEEK_API_KEY || !env.DB) return failure("线上解释服务暂未配置。可查看 T0007 的历史回复。", 503);
   try {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS quota (id INTEGER PRIMARY KEY, used INTEGER NOT NULL)").run();
     await env.DB.prepare("INSERT OR IGNORE INTO quota VALUES (1, 0)").run();
     const reservation = await env.DB.prepare("UPDATE quota SET used = used + 1 WHERE id = 1 AND used < ? RETURNING used")
       .bind(limit).first();
-    if (!reservation) return failure("全站在线解释额度已用完。可返回示例查看 T007 的历史回复。", 429);
+    if (!reservation) return failure("全站在线解释额度已用完。可返回示例查看 T0007 的历史回复。", 429);
     const result = await fetch("https://api.deepseek.com/chat/completions", {
       method: "POST",
       headers: {"Content-Type": "application/json", Authorization: "Bearer " + env.DEEPSEEK_API_KEY},
@@ -100,14 +100,14 @@ async function model(evidence, env) {
         {role: "user", content: JSON.stringify(evidence)},
       ]}),
     });
-    if (!result.ok) return failure("DeepSeek 暂未返回解释。可查看 T007 的历史回复。", 502);
+    if (!result.ok) return failure("DeepSeek 暂未返回解释。可查看 T0007 的历史回复。", 502);
     const choice = (await result.json()).choices?.[0];
     if (choice?.finish_reason !== "stop" || !choice.message?.content?.trim()) {
       return failure("模型没有返回完整解释。", 502);
     }
     return json({text: choice.message.content.trim(), model: "deepseek-flash"});
   } catch {
-    return failure("暂时无法生成在线解释。可查看 T007 的历史回复。", 503);
+    return failure("暂时无法生成在线解释。可查看 T0007 的历史回复。", 503);
   }
 }
 

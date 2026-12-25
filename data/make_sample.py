@@ -23,4 +23,4 @@ def write_sample(destination):
 
 
 if __name__ == "__main__":
-    write_sample(Path(__file__).with_name("transactions.csv"))
+    write_sample(Path(__file__).with_name("simulated.csv"))

@@ -14,11 +14,11 @@ class ScreeningTests(unittest.TestCase):
             with self.subTest(time=time, amount=amount):
                 self.assertEqual(evaluate(time, amount)["rules"], expected)
 
-    def test_design_sample(self):
+    def test_course_sample(self):
         result = screen((Path(__file__).resolve().parents[1] / "data/transactions.csv").read_bytes())
-        self.assertEqual((result["total"], len(result["rows"])), (100, 12))
-        self.assertEqual(result["counts"], {NIGHT: 9, LARGE: 6})
-        self.assertEqual(result["rows"][0]["id"], "T007")
+        self.assertEqual((result["total"], len(result["rows"])), (1060, 15))
+        self.assertEqual(result["counts"], {NIGHT: 15, LARGE: 15})
+        self.assertEqual(result["rows"][0]["id"], "T0007")
 
     def test_ignores_reference_labels(self):
         raw = b"amount,txn_id,is_fraud,txn_hour\n100,T1,1,12\n11000,T2,0,12"

@@ -150,7 +150,7 @@ async function showSample() {
   const ticket = ++dataRequest;
   try {
     const data = await request("/api/sample");
-    if (ticket === dataRequest) display(data, "模拟示例数据", true);
+    if (ticket === dataRequest) display(data, "课程交易数据", true);
   } catch (e) {
     if (ticket === dataRequest) note("alert", e.message);
   }
