@@ -83,23 +83,49 @@ function screen(text) {
 const json = (value, status = 200) => Response.json(value, {status, headers: {"Cache-Control": "no-store"}});
 const failure = (error, status) => json({error}, status);
 
-async function model(evidence, env) {
-  if (!env.DEEPSEEK_API_KEY || !env.DB) return failure("线上解释服务暂未配置。可查看 T0007 的历史回复。", 503);
+async function setupQuota(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS quota (id INTEGER PRIMARY KEY, used INTEGER NOT NULL)").run();
+}
+
+async function quotaStatus(env) {
+  if (!env.DB || !env.DEEPSEEK_API_KEY) return failure("共享额度暂不可查询。", 503);
   try {
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS quota (id INTEGER PRIMARY KEY, used INTEGER NOT NULL)").run();
-    await env.DB.prepare("INSERT OR IGNORE INTO quota VALUES (1, 0)").run();
-    const reservation = await env.DB.prepare("UPDATE quota SET used = used + 1 WHERE id = 1 AND used < ? RETURNING used")
-      .bind(limit).first();
-    if (!reservation) return failure("全站在线解释额度已用完。可返回示例查看 T0007 的历史回复。", 429);
+    await setupQuota(env.DB);
+    const row = await env.DB.prepare("SELECT used FROM quota WHERE id = 1").first();
+    return json({remaining: Math.max(0, limit - (row?.used ?? 0)), limit});
+  } catch {
+    return failure("共享额度暂不可查询。", 503);
+  }
+}
+
+async function model(evidence, env, personalKey) {
+  const apiKey = personalKey || env.DEEPSEEK_API_KEY;
+  if (!apiKey || (!personalKey && !env.DB)) return failure("线上解释服务暂未配置。可查看 T0007 的历史回复。", 503);
+  try {
+    if (!personalKey) {
+      await setupQuota(env.DB);
+      await env.DB.prepare("INSERT OR IGNORE INTO quota VALUES (1, 0)").run();
+      const reservation = await env.DB.prepare("UPDATE quota SET used = used + 1 WHERE id = 1 AND used < ? RETURNING used")
+        .bind(limit).first();
+      if (!reservation) return json({
+        error: "全站共享额度已用完。你可以使用自己的 DeepSeek API Key 继续生成。",
+        code: "shared_quota_exhausted",
+      }, 429);
+    }
     const result = await fetch("https://api.deepseek.com/chat/completions", {
       method: "POST",
-      headers: {"Content-Type": "application/json", Authorization: "Bearer " + env.DEEPSEEK_API_KEY},
+      headers: {"Content-Type": "application/json", Authorization: "Bearer " + apiKey},
       signal: AbortSignal.timeout(35000),
       body: JSON.stringify({model: "deepseek-flash", max_tokens: 320, thinking: {type: "disabled"}, messages: [
         {role: "system", content: "用两句中文解释交易时间和金额如何命中对应规则（凌晨为00:00至05:00前，大额为严格超过10000元），并给出一项人工核对建议。只使用传入证据，不推测身份、用途或欺诈概率。"},
         {role: "user", content: JSON.stringify(evidence)},
       ]}),
     });
+    if (personalKey) {
+      if (result.status === 401 || result.status === 403) return failure("DeepSeek 未接受该 API Key，请检查后重试。", 401);
+      if (result.status === 402) return failure("DeepSeek 账户余额不足。", 402);
+      if (result.status === 429) return failure("DeepSeek 请求受限，请稍后重试。", 429);
+    }
     if (!result.ok) return failure("DeepSeek 暂未返回解释。可查看 T0007 的历史回复。", 502);
     const choice = (await result.json()).choices?.[0];
     if (choice?.finish_reason !== "stop" || !choice.message?.content?.trim()) {
@@ -116,6 +142,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET") {
       if (url.pathname === "/api/sample") return json(screen(assets["/sample.csv"][0]));
+      if (url.pathname === "/api/quota") return quotaStatus(env);
       const asset = assets[url.pathname];
       return asset ? new Response(asset[0], {headers: {"Content-Type": asset[1], "X-Content-Type-Options": "nosniff"}})
         : new Response("Not found", {status: 404});
@@ -148,8 +175,14 @@ export default {
       if (importing) return json(screen(text));
       const input = JSON.parse(text);
       if (typeof input?.time !== "string" || typeof input.amount !== "string") return failure("交易字段不完整。", 400);
+      const authorization = request.headers.get("Authorization");
+      let personalKey;
+      if (authorization !== null) {
+        personalKey = /^Bearer ([A-Za-z0-9_-]{1,256})$/.exec(authorization)?.[1];
+        if (!personalKey) return failure("DeepSeek API Key 格式有误。", 400);
+      }
       const evidence = evaluate(input.time, input.amount);
-      return evidence.rules.length ? model(evidence, env) : failure("这笔交易未命中筛查规则。", 400);
+      return evidence.rules.length ? model(evidence, env, personalKey) : failure("这笔交易未命中筛查规则。", 400);
     } catch (error) {
       return failure(error.message, 400);
     }

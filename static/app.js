@@ -10,6 +10,8 @@ let dataset,
   selected,
   currentPage,
   explanations,
+  sharedQuotaExhausted = false,
+  quotaRequest = 0,
   dataRequest = 0,
   importSession = 0;
 
@@ -27,12 +29,29 @@ async function request(url, options) {
     throw new Error(window.onlineDemo ? "连接线上服务失败，请稍后重试。" : "连接本机程序失败，请检查启动窗口后重试。");
   }
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "请求失败，请重试。");
+  if (!response.ok) {
+    const error = new Error(result.error || "请求失败，请重试。");
+    error.code = result.code;
+    throw error;
+  }
   return result;
 }
 function note(id, message) {
   $(id).textContent = message;
   $(id).hidden = !message;
+}
+async function refreshSharedQuota() {
+  const ticket = ++quotaRequest;
+  const label = $("shared-quota");
+  try {
+    const { remaining, limit } = await request("/api/quota");
+    if (ticket !== quotaRequest) return;
+    sharedQuotaExhausted = remaining === 0;
+    label.textContent = `共享剩余 ${remaining} / ${limit} 次`;
+    if (explanations) renderDetails();
+  } catch {
+    if (ticket === quotaRequest) label.textContent = "共享额度暂不可查询";
+  }
 }
 function renderDetails() {
   const row = selected;
@@ -54,15 +73,21 @@ function renderDetails() {
     state.error ||
     (state.pending
       ? "正在向 DeepSeek 请求解释…"
-      : online?.description || "生成时，仅将本笔交易的时间、金额和命中规则发送给 DeepSeek。");
+      : sharedQuotaExhausted
+        ? "全站共享额度已用完。你可以使用自己的 DeepSeek API Key 继续生成。"
+        : online?.description || "生成时，仅将本笔交易的时间、金额和命中规则发送给 DeepSeek。");
   $("generate").hidden = !!state.text && !online;
   const replay = $("replay");
   if (replay) replay.hidden = !online?.matchesSample(row, dataset);
-  $("generate").disabled = !!state.pending;
+  $("generate").disabled = !!state.pending || sharedQuotaExhausted;
+  const personalKeyButton = $("use-personal-key");
+  if (personalKeyButton) personalKeyButton.disabled = !!state.pending;
   if (replay) replay.disabled = !!state.pending;
   $("generate").textContent = state.pending
     ? "正在生成…"
-    : state.error
+    : sharedQuotaExhausted
+      ? "共享额度已用完"
+      : state.error
       ? "重试 AI 解释 ↗"
       : "生成 AI 解释 ↗";
 }
@@ -155,7 +180,7 @@ async function showSample() {
     if (ticket === dataRequest) note("alert", e.message);
   }
 }
-$("generate").onclick = async () => {
+async function generateExplanation(apiKey) {
   const cache = explanations,
     row = selected;
   cache.set(row.id, { pending: true });
@@ -163,15 +188,36 @@ $("generate").onclick = async () => {
   try {
     const result = await request("/api/explain", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}),
+      },
       body: JSON.stringify({ time: row.time, amount: row.amount }),
     });
     cache.set(row.id, result);
   } catch (e) {
+    if (e.code === "shared_quota_exhausted") sharedQuotaExhausted = true;
     cache.set(row.id, { error: e.message });
   }
-  if (explanations === cache && selected === row) renderDetails();
-};
+  renderDetails();
+  if (!apiKey && window.onlineDemo) refreshSharedQuota();
+}
+$("generate").onclick = () => generateExplanation();
+if ($("key-form")) {
+  refreshSharedQuota();
+  window.addEventListener("focus", refreshSharedQuota);
+  $("use-personal-key").onclick = () => $("key-dialog").showModal();
+  $("key-form").addEventListener("submit", (event) => {
+    if (event.submitter?.value === "cancel") return;
+    event.preventDefault();
+    const input = $("personal-key");
+    const apiKey = input.value;
+    input.value = "";
+    $("key-dialog").close();
+    generateExplanation(apiKey);
+  });
+  $("key-dialog").addEventListener("close", () => $("key-form").reset());
+}
 $("prev").onclick = () => turnPage(-1);
 $("next").onclick = () => turnPage(1);
 $("reset").onclick = showSample;

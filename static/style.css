@@ -466,6 +466,20 @@ dialog label {
   display: block;
   font-weight: 600;
 }
+#personal-key {
+  width: 100%;
+  margin-top: 7px;
+  padding: 10px;
+  border: 1px solid #a3b9af;
+  border-radius: 6px;
+  font: inherit;
+}
+#shared-quota {
+  display: inline-block;
+  margin: 4px 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
 input[type="file"] {
   display: block;
   width: 100%;
